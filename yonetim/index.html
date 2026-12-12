@@ -1,0 +1,521 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Kelime Yolu · Soru Yönetimi</title>
+<link rel="icon" href="../icon.png">
+<style>
+  :root {
+    --purple: #7B3FE4; --purple-d: #5B25B8; --purple-l: #F3EDFF; --ink: #2A1B4A; --soft: #6B5C8A;
+    --green: #22B35E; --red: #E5484D; --orange: #F08A24; --line: #E6DDF7; --bg: #FAF8FF;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 15px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: var(--ink); background: var(--bg); }
+  header { background: linear-gradient(135deg, var(--purple), var(--purple-d)); color: #fff; padding: 14px 20px; display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+  header img { width: 36px; height: 36px; border-radius: 9px; }
+  header h1 { font-size: 18px; margin: 0; flex: 1; }
+  header .who { font-size: 13px; opacity: .85; }
+  main { max-width: 1200px; margin: 0 auto; padding: 18px; }
+  .card { background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 18px; }
+  .auth { max-width: 380px; margin: 60px auto; }
+  .auth h2 { margin-top: 0; }
+  label { display: block; font-weight: 600; font-size: 13px; color: var(--soft); margin: 12px 0 4px; }
+  input, select, textarea { width: 100%; font: inherit; padding: 9px 11px; border: 1px solid var(--line); border-radius: 9px; background: #fff; color: var(--ink); }
+  input:focus, select:focus, textarea:focus { outline: 2px solid var(--purple); border-color: transparent; }
+  textarea { resize: vertical; min-height: 70px; }
+  button { font: inherit; font-weight: 700; border: 0; border-radius: 10px; padding: 9px 16px; cursor: pointer; background: var(--purple); color: #fff; }
+  button:hover { filter: brightness(1.08); }
+  button:disabled { opacity: .5; cursor: default; }
+  button.ghost { background: var(--purple-l); color: var(--purple-d); }
+  button.green { background: var(--green); }
+  button.red { background: var(--red); }
+  button.link { background: none; color: var(--purple); padding: 4px; font-weight: 600; }
+  .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+  .row > * { flex: none; }
+  .grow { flex: 1 1 200px !important; }
+  .toolbar { display: flex; gap: 10px; flex-wrap: wrap; align-items: end; margin-bottom: 12px; }
+  .toolbar label { margin-top: 0; }
+  .toolbar .f { min-width: 140px; }
+  .status { display: flex; gap: 14px; flex-wrap: wrap; align-items: center; justify-content: space-between; margin-bottom: 14px; }
+  .pill { display: inline-block; padding: 2px 10px; border-radius: 99px; font-size: 12px; font-weight: 700; background: var(--purple-l); color: var(--purple-d); white-space: nowrap; }
+  .pill.off { background: #FDE8E8; color: var(--red); }
+  .pill.lv { background: #FFF1E0; color: #B4600E; }
+  .pill.new { background: #E3F8EC; color: #157A3F; }
+  table { width: 100%; border-collapse: collapse; background: #fff; }
+  th, td { text-align: left; padding: 9px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: var(--soft); position: sticky; top: 0; background: #fff; }
+  tbody tr { cursor: pointer; }
+  tbody tr:hover { background: var(--purple-l); }
+  tr.inactive td { opacity: .5; }
+  td.ans { font-weight: 800; letter-spacing: .04em; white-space: nowrap; }
+  .muted { color: var(--soft); font-size: 13px; }
+  .err { color: var(--red); font-size: 13px; font-weight: 600; min-height: 1em; }
+  .ok { color: var(--green); font-size: 13px; font-weight: 600; }
+  dialog { border: 0; border-radius: 16px; padding: 0; width: min(560px, 94vw); box-shadow: 0 20px 60px rgba(40, 10, 90, .3); }
+  dialog::backdrop { background: rgba(30, 10, 60, .45); }
+  dialog .in { padding: 20px; }
+  dialog h3 { margin: 0 0 4px; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 0 12px; }
+  .problems { max-height: 260px; overflow: auto; background: #FFF6F6; border: 1px solid #F5C2C2; border-radius: 10px; padding: 10px 14px; margin: 10px 0; font-size: 13px; }
+  .problems li { margin: 3px 0; }
+  .toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); background: var(--ink); color: #fff; padding: 10px 18px; border-radius: 12px; font-weight: 600; display: none; z-index: 10; max-width: 90vw; }
+  .tablewrap { max-height: 70vh; overflow: auto; border: 1px solid var(--line); border-radius: 14px; }
+  .hidden { display: none !important; }
+  .check { display: flex; align-items: center; gap: 8px; margin-top: 14px; font-weight: 600; }
+  .check input { width: auto; }
+</style>
+</head>
+<body>
+<header>
+  <img src="../icon.png" alt="">
+  <h1>Kelime Yolu · Soru Yönetimi</h1>
+  <span class="who" id="who"></span>
+  <button class="ghost hidden" id="logout">Çıkış</button>
+</header>
+
+<main>
+  <!-- Giriş -->
+  <section id="authView" class="card auth hidden">
+    <h2 id="authTitle">Giriş yap</h2>
+    <form id="authForm">
+      <label for="email">E-posta</label>
+      <input id="email" type="email" autocomplete="username" required>
+      <label for="password">Şifre</label>
+      <input id="password" type="password" autocomplete="current-password" minlength="8" required>
+      <p class="err" id="authErr"></p>
+      <div class="row">
+        <button type="submit" id="authBtn">Giriş yap</button>
+        <button type="button" class="link" id="authToggle">İlk kurulum: hesap oluştur</button>
+      </div>
+    </form>
+    <p class="muted" id="authNote"></p>
+  </section>
+
+  <!-- Yönetici değil -->
+  <section id="notAdminView" class="card auth hidden">
+    <h2>Yönetici yetkisi yok</h2>
+    <p>Bu hesap henüz yönetici olarak tanımlanmadı. Yetki verilmesi için aşağıdaki kimliği ilet:</p>
+    <p><code id="myId"></code></p>
+  </section>
+
+  <!-- Panel -->
+  <section id="appView" class="hidden">
+    <div class="status card">
+      <div>
+        <div><b id="pubInfo">Yükleniyor…</b></div>
+        <div class="muted" id="pendingInfo"></div>
+      </div>
+      <div class="row">
+        <button class="ghost" id="newBtn">+ Yeni soru</button>
+        <button class="green" id="publishBtn">Yayınla</button>
+      </div>
+    </div>
+
+    <div class="toolbar">
+      <div class="grow"><label for="q">Ara (soru, cevap, not)</label><input id="q" type="search" placeholder="ör. ASLAN veya mısır"></div>
+      <div class="f"><label for="where">Yer</label>
+        <select id="where">
+          <option value="all">Tümü</option>
+          <option value="level">Seviye soruları</option>
+          <option value="reserve">Yedek havuz</option>
+          <option value="changed">Yayınlanmamış değişiklikler</option>
+          <option value="off">Kapalı sorular</option>
+        </select>
+      </div>
+      <div class="f"><label for="lvl">Seviye no</label><input id="lvl" type="number" min="1" max="1000" placeholder="hepsi"></div>
+      <div class="f"><label for="cat">Kategori</label><select id="cat"><option value="">Hepsi</option></select></div>
+    </div>
+    <p class="muted" id="count"></p>
+    <div class="tablewrap">
+      <table>
+        <thead><tr><th>Yer</th><th>Soru</th><th>Cevap</th><th>Kategori</th><th>Zorluk</th><th>Durum</th></tr></thead>
+        <tbody id="rows"></tbody>
+      </table>
+    </div>
+  </section>
+</main>
+
+<!-- Düzenleme -->
+<dialog id="editDlg">
+  <form class="in" id="editForm" method="dialog">
+    <h3 id="editTitle">Soruyu düzenle</h3>
+    <div class="muted" id="editWhere"></div>
+    <label for="fQ">Soru <span class="muted" id="qLen"></span></label>
+    <textarea id="fQ" maxlength="120" required></textarea>
+    <div class="grid2">
+      <div>
+        <label for="fA">Cevap <span class="muted" id="aLen"></span></label>
+        <input id="fA" required autocomplete="off" spellcheck="false">
+      </div>
+      <div>
+        <label for="fCat">Kategori</label>
+        <input id="fCat" list="cats" required>
+        <datalist id="cats"></datalist>
+      </div>
+    </div>
+    <div class="grid2">
+      <div>
+        <label for="fDiff">Zorluk</label>
+        <select id="fDiff">
+          <option value="1">1 · Çok kolay</option><option value="2">2 · Kolay</option><option value="3">3 · Orta</option>
+          <option value="4">4 · Zor</option><option value="5">5 · Çok zor</option>
+        </select>
+      </div>
+      <div id="placeBox">
+        <label for="fPlace">Yer</label>
+        <select id="fPlace"><option value="reserve">Yedek havuz</option></select>
+      </div>
+    </div>
+    <label for="fNote">Not (yalnızca panelde görünür)</label>
+    <input id="fNote" maxlength="200">
+    <label class="check"><input type="checkbox" id="fActive"> Aktif (yayınlanınca oyunda kullanılır)</label>
+    <p class="err" id="editErr"></p>
+    <div class="row" style="justify-content: space-between; margin-top: 8px">
+      <button type="button" class="red hidden" id="delBtn">Sil</button>
+      <span class="row" style="margin-left: auto">
+        <button type="button" class="ghost" id="cancelBtn">Vazgeç</button>
+        <button type="submit" id="saveBtn">Kaydet</button>
+      </span>
+    </div>
+  </form>
+</dialog>
+
+<!-- Yayınla -->
+<dialog id="pubDlg">
+  <div class="in">
+    <h3>Yayınla</h3>
+    <div id="pubBody" class="muted">Kontrol ediliyor…</div>
+    <div class="row" style="justify-content: flex-end; margin-top: 14px">
+      <button type="button" class="ghost" id="pubCancel">Kapat</button>
+      <button type="button" class="green hidden" id="pubGo">Yayınla</button>
+    </div>
+  </div>
+</dialog>
+
+<div class="toast" id="toast"></div>
+
+<script type="module">
+import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/+esm';
+
+// Yayınlanabilir anahtar: tarayıcıda durmak üzere tasarlanmıştır; erişim satır güvenliğiyle (RLS) sınırlı.
+const sb = createClient('https://ijfhluujvayfvesauvcy.supabase.co', 'sb_publishable_C30RP55Dy3CAPKxgqSMD8g_ObjyjQdX');
+
+const $ = (id) => document.getElementById(id);
+const ANSWER_RE = /^[ABCÇDEFGĞHIİJKLMNOÖPRSŞTUÜVYZ]{3,12}$/;
+const maxAnswerLen = (r, c) => { const n = r * c; return n <= 9 ? 5 : n <= 16 ? 7 : n <= 25 ? 10 : 12; };
+const trUpper = (s) => s.toLocaleUpperCase('tr-TR').replace(/[^A-ZÇĞİÖŞÜ]/g, '');
+const letterCount = (s) => [...s].length;
+const slotName = (s) => (s === 3 ? 'yedek (Soru Değiştir)' : `${s + 1}. soru`);
+const fmtDate = (d) => new Date(d).toLocaleString('tr-TR', { dateStyle: 'medium', timeStyle: 'short' });
+
+let questions = [];
+let levels = new Map();
+let lastPack = null;
+let editing = null;
+let signUpMode = false;
+
+function toast(msg, ms = 2600) {
+  const t = $('toast');
+  t.textContent = msg;
+  t.style.display = 'block';
+  clearTimeout(toast.h);
+  toast.h = setTimeout(() => (t.style.display = 'none'), ms);
+}
+
+function show(view) {
+  for (const v of ['authView', 'notAdminView', 'appView']) $(v).classList.toggle('hidden', v !== view);
+}
+
+function friendly(err) {
+  const m = err?.message || String(err);
+  if (/questions_active_answer/.test(m)) return 'Bu cevap başka bir aktif soruda zaten var. Oyunda aynı cevap iki kez olamaz.';
+  if (/questions_active_slot/.test(m)) return 'Bu seviyenin bu yuvasında zaten aktif bir soru var.';
+  if (/questions_a_check/.test(m)) return 'Cevap yalnızca Türkçe büyük harflerden oluşmalı (3–12 harf).';
+  if (/questions_q_check/.test(m)) return 'Soru 8–120 karakter olmalı.';
+  if (/Invalid login credentials/i.test(m)) return 'E-posta veya şifre hatalı.';
+  if (/Email not confirmed/i.test(m)) return 'E-posta adresin henüz onaylanmadı. Gelen kutundaki onay bağlantısına tıkla.';
+  if (/User already registered/i.test(m)) return 'Bu e-postayla zaten bir hesap var; giriş yap.';
+  return m;
+}
+
+// ——— Giriş ———
+$('authToggle').onclick = () => {
+  signUpMode = !signUpMode;
+  $('authTitle').textContent = signUpMode ? 'Hesap oluştur' : 'Giriş yap';
+  $('authBtn').textContent = signUpMode ? 'Hesap oluştur' : 'Giriş yap';
+  $('authToggle').textContent = signUpMode ? 'Hesabım var: giriş yap' : 'İlk kurulum: hesap oluştur';
+  $('password').autocomplete = signUpMode ? 'new-password' : 'current-password';
+  $('authNote').textContent = signUpMode ? 'Şifre en az 8 karakter. Hesap oluşunca e-postana bir onay bağlantısı gelir; tıkladıktan sonra açılan sayfa boş görünebilir, sorun değil. Sonra buradan giriş yap.' : '';
+  $('authErr').textContent = '';
+};
+
+$('authForm').onsubmit = async (e) => {
+  e.preventDefault();
+  $('authErr').textContent = '';
+  $('authBtn').disabled = true;
+  const email = $('email').value.trim();
+  const password = $('password').value;
+  try {
+    if (signUpMode) {
+      const { data, error } = await sb.auth.signUp({ email, password, options: { emailRedirectTo: location.href } });
+      if (error) throw error;
+      if (data.session) await enter();
+      else $('authNote').textContent = 'Hesap oluşturuldu. E-postandaki onay bağlantısına tıkla, sonra buradan giriş yap.';
+    } else {
+      const { error } = await sb.auth.signInWithPassword({ email, password });
+      if (error) throw error;
+      await enter();
+    }
+  } catch (err) {
+    $('authErr').textContent = friendly(err);
+  } finally {
+    $('authBtn').disabled = false;
+  }
+};
+
+$('logout').onclick = async () => {
+  await sb.auth.signOut();
+  location.reload();
+};
+
+async function enter() {
+  const { data: { user } } = await sb.auth.getUser();
+  if (!user) return show('authView');
+  $('who').textContent = user.email;
+  $('logout').classList.remove('hidden');
+  const { data: adm } = await sb.from('admins').select('user_id').eq('user_id', user.id).maybeSingle();
+  if (!adm) {
+    $('myId').textContent = user.id;
+    return show('notAdminView');
+  }
+  show('appView');
+  await loadAll();
+}
+
+// ——— Veri ———
+async function loadAll() {
+  const [lv, pk] = await Promise.all([
+    sb.from('levels').select('id, grid_rows, grid_cols'),
+    sb.from('content_packs').select('version, published_at, question_count').order('version', { ascending: false }).limit(1),
+  ]);
+  if (lv.error) return toast(friendly(lv.error));
+  levels = new Map(lv.data.map((l) => [l.id, l]));
+  lastPack = pk.data?.[0] ?? null;
+  // 1000 satır sınırı: sayfalayarak hepsini al.
+  const all = [];
+  for (let from = 0; ; from += 1000) {
+    const { data, error } = await sb.from('questions').select('*').order('id').range(from, from + 999);
+    if (error) return toast(friendly(error));
+    all.push(...data);
+    if (data.length < 1000) break;
+  }
+  questions = all;
+  fillCategories();
+  fillPlaces();
+  render();
+}
+
+const isChanged = (x) => !lastPack || new Date(x.updated_at) > new Date(lastPack.published_at);
+
+function fillCategories() {
+  const cats = [...new Set(questions.map((x) => x.category))].sort((a, b) => a.localeCompare(b, 'tr'));
+  const cur = $('cat').value;
+  $('cat').innerHTML = '<option value="">Hepsi</option>' + cats.map((c) => `<option>${esc(c)}</option>`).join('');
+  $('cat').value = cur;
+  $('cats').innerHTML = cats.map((c) => `<option value="${esc(c)}">`).join('');
+}
+
+function fillPlaces() {
+  const opts = ['<option value="reserve">Yedek havuz</option>'];
+  for (const id of [...levels.keys()].sort((a, b) => a - b)) {
+    for (let s = 0; s < 4; s++) opts.push(`<option value="${id}:${s}">Seviye ${id} · ${slotName(s)}</option>`);
+  }
+  $('fPlace').innerHTML = opts.join('');
+}
+
+function esc(s) {
+  return String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+
+function render() {
+  const term = $('q').value.trim().toLocaleLowerCase('tr-TR');
+  const where = $('where').value;
+  const lvl = Number($('lvl').value) || null;
+  const cat = $('cat').value;
+  const list = questions.filter((x) => {
+    if (where === 'level' && x.level_id == null) return false;
+    if (where === 'reserve' && x.level_id != null) return false;
+    if (where === 'off' && x.active) return false;
+    if (where === 'changed' && !isChanged(x)) return false;
+    if (lvl && x.level_id !== lvl) return false;
+    if (cat && x.category !== cat) return false;
+    if (term && !`${x.q} ${x.a} ${x.note ?? ''}`.toLocaleLowerCase('tr-TR').includes(term)) return false;
+    return true;
+  }).sort((a, b) => (a.level_id ?? 1e9) - (b.level_id ?? 1e9) || (a.slot ?? 0) - (b.slot ?? 0) || a.id - b.id);
+
+  $('count').textContent = `${list.length} soru gösteriliyor (toplam ${questions.length}).`;
+  $('rows').innerHTML = list.slice(0, 1500).map((x) => `
+    <tr data-id="${x.id}" class="${x.active ? '' : 'inactive'}">
+      <td>${x.level_id != null ? `<span class="pill lv">Sv ${x.level_id} · ${x.slot === 3 ? 'yedek' : x.slot + 1}</span>` : '<span class="pill">Havuz</span>'}</td>
+      <td>${esc(x.q)}${x.note ? `<div class="muted">📝 ${esc(x.note)}</div>` : ''}</td>
+      <td class="ans">${esc(x.a)}</td>
+      <td>${esc(x.category)}</td>
+      <td>${x.difficulty}</td>
+      <td>${x.active ? '' : '<span class="pill off">Kapalı</span> '}${isChanged(x) ? '<span class="pill new">Yayınlanmadı</span>' : ''}</td>
+    </tr>`).join('');
+
+  const pending = questions.filter(isChanged).length;
+  $('pubInfo').textContent = lastPack
+    ? `Oyunda: sürüm ${lastPack.version} · ${fmtDate(lastPack.published_at)} · ${lastPack.question_count} soru`
+    : 'Henüz yayın yapılmadı: oyun, uygulamanın içindeki sorularla çalışıyor.';
+  $('pendingInfo').textContent = lastPack
+    ? (pending ? `${pending} soruda yayınlanmamış değişiklik var. Oyuncular görmesi için “Yayınla”ya bas.` : 'Tüm değişiklikler yayında.')
+    : 'İlk yayından sonra değişiklikler buradan takip edilir.';
+}
+
+for (const id of ['q', 'where', 'lvl', 'cat']) $(id).addEventListener('input', render);
+$('rows').addEventListener('click', (e) => {
+  const tr = e.target.closest('tr[data-id]');
+  if (tr) openEdit(questions.find((x) => x.id === Number(tr.dataset.id)));
+});
+
+// ——— Düzenleme ———
+function placeOf(x) {
+  return x && x.level_id != null ? `${x.level_id}:${x.slot}` : 'reserve';
+}
+
+function openEdit(x) {
+  editing = x ?? null;
+  $('editTitle').textContent = x ? 'Soruyu düzenle' : 'Yeni soru';
+  $('editWhere').textContent = x ? `#${x.id} · son değişiklik ${fmtDate(x.updated_at)}` : 'Yeni sorular varsayılan olarak yedek havuza eklenir; istersen bir seviye yuvasına koyabilirsin (o yuvadaki eski soruyu önce kapat).';
+  $('fQ').value = x?.q ?? '';
+  $('fA').value = x?.a ?? '';
+  $('fCat').value = x?.category ?? '';
+  $('fDiff').value = String(x?.difficulty ?? 3);
+  $('fPlace').value = placeOf(x);
+  $('fNote').value = x?.note ?? '';
+  $('fActive').checked = x ? x.active : true;
+  $('delBtn').classList.toggle('hidden', !x || x.level_id != null);
+  $('editErr').textContent = '';
+  validate();
+  $('editDlg').showModal();
+  $('fQ').focus();
+}
+
+function validate() {
+  const a = $('fA').value;
+  const place = $('fPlace').value;
+  const q = $('fQ').value.trim();
+  $('qLen').textContent = `(${q.length}/120)`;
+  let max = 12;
+  if (place !== 'reserve') {
+    const l = levels.get(Number(place.split(':')[0]));
+    if (l) max = maxAnswerLen(l.grid_rows, l.grid_cols);
+  }
+  $('aLen').textContent = `(${letterCount(a)} harf, en fazla ${max})`;
+  const errs = [];
+  if (q.length && q.length < 8) errs.push('Soru en az 8 karakter olmalı.');
+  if (a && !ANSWER_RE.test(a)) errs.push('Cevap 3–12 Türkçe harf olmalı.');
+  if (letterCount(a) > max) errs.push(`Bu seviyenin tahtasına en fazla ${max} harflik cevap sığar.`);
+  if ($('fActive').checked && a && questions.some((x) => x.active && x.a === a && x.id !== editing?.id)) {
+    const o = questions.find((x) => x.active && x.a === a && x.id !== editing?.id);
+    errs.push(`“${a}” cevabı zaten var: ${o.level_id != null ? `Seviye ${o.level_id}` : 'yedek havuz'} (#${o.id}).`);
+  }
+  if (place !== 'reserve' && $('fActive').checked) {
+    const [lid, s] = place.split(':').map(Number);
+    const o = questions.find((x) => x.active && x.level_id === lid && x.slot === s && x.id !== editing?.id);
+    if (o) errs.push(`Bu yuvada aktif soru var (#${o.id} · ${o.a}). Önce onu kapat ya da onu düzenle.`);
+  }
+  $('editErr').textContent = errs.join(' ');
+  $('saveBtn').disabled = errs.length > 0;
+  return errs.length === 0;
+}
+
+$('fA').addEventListener('input', () => {
+  const pos = $('fA').value.length;
+  $('fA').value = trUpper($('fA').value);
+  $('fA').setSelectionRange(pos, pos);
+  validate();
+});
+for (const id of ['fQ', 'fPlace', 'fActive']) $(id).addEventListener('input', validate);
+$('fActive').addEventListener('change', validate);
+$('cancelBtn').onclick = () => $('editDlg').close();
+$('newBtn').onclick = () => openEdit(null);
+
+$('editForm').onsubmit = async (e) => {
+  e.preventDefault();
+  if (!validate()) return;
+  const place = $('fPlace').value;
+  const [lid, s] = place === 'reserve' ? [null, null] : place.split(':').map(Number);
+  const row = {
+    q: $('fQ').value.trim(),
+    a: $('fA').value,
+    category: $('fCat').value.trim(),
+    difficulty: Number($('fDiff').value),
+    level_id: lid,
+    slot: s,
+    note: $('fNote').value.trim() || null,
+    active: $('fActive').checked,
+  };
+  $('saveBtn').disabled = true;
+  const res = editing
+    ? await sb.from('questions').update(row).eq('id', editing.id).select().single()
+    : await sb.from('questions').insert(row).select().single();
+  $('saveBtn').disabled = false;
+  if (res.error) return ($('editErr').textContent = friendly(res.error));
+  const i = questions.findIndex((x) => x.id === res.data.id);
+  if (i >= 0) questions[i] = res.data;
+  else questions.push(res.data);
+  $('editDlg').close();
+  fillCategories();
+  render();
+  toast(editing ? 'Kaydedildi. Oyuncuların görmesi için “Yayınla”ya bas.' : 'Soru eklendi. Oyuncuların görmesi için “Yayınla”ya bas.');
+};
+
+$('delBtn').onclick = async () => {
+  if (!editing || editing.level_id != null) return;
+  if (!confirm(`“${editing.a}” sorusu kalıcı olarak silinsin mi? (Kapatmak da yeterli olabilir.)`)) return;
+  const { error } = await sb.from('questions').delete().eq('id', editing.id);
+  if (error) return ($('editErr').textContent = friendly(error));
+  questions = questions.filter((x) => x.id !== editing.id);
+  $('editDlg').close();
+  render();
+  toast('Silindi.');
+};
+
+// ——— Yayınla ———
+$('publishBtn').onclick = async () => {
+  $('pubBody').innerHTML = 'Kontrol ediliyor…';
+  $('pubGo').classList.add('hidden');
+  $('pubDlg').showModal();
+  const { data, error } = await sb.rpc('content_problems');
+  if (error) return ($('pubBody').innerHTML = `<p class="err">${esc(friendly(error))}</p>`);
+  if (data.length) {
+    $('pubBody').innerHTML = `<p class="err">Yayınlamadan önce şunları düzelt:</p><ul class="problems">${data.slice(0, 100).map((p) => `<li>${esc(p)}</li>`).join('')}</ul>`;
+    return;
+  }
+  const active = questions.filter((x) => x.active).length;
+  const pending = questions.filter(isChanged).length;
+  $('pubBody').innerHTML = `<p class="ok">Kontroller tamam.</p><p>${active} aktif soru yayınlanacak${lastPack ? ` (${pending} değişiklik)` : ''}. Oyuncular yeni soruları bir sonraki açılışta (en geç birkaç saat içinde) alır; o an oynanan seviye değişmez.</p>`;
+  $('pubGo').classList.remove('hidden');
+};
+$('pubCancel').onclick = () => $('pubDlg').close();
+$('pubGo').onclick = async () => {
+  $('pubGo').disabled = true;
+  const { data, error } = await sb.rpc('publish_content');
+  $('pubGo').disabled = false;
+  if (error) return ($('pubBody').innerHTML = `<p class="err">${esc(friendly(error))}</p>`);
+  $('pubDlg').close();
+  toast(`Yayınlandı: sürüm ${data}.`);
+  await loadAll();
+};
+
+// ——— Başlat ———
+const { data: { session } } = await sb.auth.getSession();
+if (session) await enter();
+else show('authView');
+</script>
+</body>
+</html>
