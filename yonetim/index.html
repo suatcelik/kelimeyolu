@@ -65,12 +65,25 @@
   .hidden { display: none !important; }
   .check { display: flex; align-items: center; gap: 8px; margin-top: 14px; font-weight: 600; }
   .check input { width: auto; }
+  .tabs { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 14px; }
+  .tabs button { background: #fff; color: var(--purple-d); border: 1px solid var(--line); }
+  .tabs button.on { background: var(--purple); color: #fff; border-color: var(--purple); }
+  .tabs .badge { display: inline-block; min-width: 20px; padding: 0 6px; margin-left: 6px; border-radius: 99px; background: var(--red); color: #fff; font-size: 12px; }
+  .kpis { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; margin-bottom: 16px; }
+  .kpi b { display: block; font-size: 26px; }
+  .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  @media (max-width: 900px) { .cols { grid-template-columns: 1fr; } }
+  .card h3 { margin: 0 0 8px; }
+  .bar { height: 8px; border-radius: 4px; background: var(--purple-l); overflow: hidden; min-width: 60px; }
+  .bar i { display: block; height: 100%; background: var(--green); }
+  td.num, th.num { text-align: right; }
+  .stack { display: grid; gap: 16px; }
 </style>
 </head>
 <body>
 <header>
   <img src="../icon.png" alt="">
-  <h1>Kelime Yolu · Soru Yönetimi</h1>
+  <h1>Kelime Yolu · Yönetim</h1>
   <span class="who" id="who"></span>
   <button class="ghost hidden" id="logout">Çıkış</button>
 </header>
@@ -102,6 +115,13 @@
 
   <!-- Panel -->
   <section id="appView" class="hidden">
+    <nav class="tabs" role="tablist">
+      <button class="on" data-tab="tabQuestions" role="tab">Sorular</button>
+      <button data-tab="tabReports" role="tab">Bildirimler<span class="badge hidden" id="repBadge"></span></button>
+      <button data-tab="tabStats" role="tab">İstatistik</button>
+      <button data-tab="tabSettings" role="tab">Oyun ayarları</button>
+    </nav>
+    <div id="tabQuestions">
     <div class="status card">
       <div>
         <div><b id="pubInfo">Yükleniyor…</b></div>
@@ -133,6 +153,93 @@
         <thead><tr><th>Yer</th><th>Soru</th><th>Cevap</th><th>Kategori</th><th>Zorluk</th><th>Durum</th></tr></thead>
         <tbody id="rows"></tbody>
       </table>
+    </div>
+    </div>
+
+    <!-- Bildirimler -->
+    <div id="tabReports" class="hidden">
+      <div class="toolbar">
+        <div class="f"><label for="repStatus">Durum</label>
+          <select id="repStatus"><option value="open">Açık</option><option value="resolved">Düzeltildi</option><option value="rejected">Reddedildi</option></select>
+        </div>
+        <p class="muted grow">Oyuncuların "Bu soruda hata mı var?" ile gönderdiği bildirimler. Soruyu düzeltip yayınladıktan sonra "Düzeltildi" işaretle.</p>
+      </div>
+      <div class="tablewrap">
+        <table>
+          <thead><tr><th>Tarih</th><th>Cevap</th><th>Soru</th><th>Sebep</th><th>Not</th><th>Seviye</th><th></th></tr></thead>
+          <tbody id="repRows"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- İstatistik -->
+    <div id="tabStats" class="hidden">
+      <div class="toolbar">
+        <div class="f"><label for="statDays">Dönem</label>
+          <select id="statDays"><option value="7">Son 7 gün</option><option value="30" selected>Son 30 gün</option><option value="90">Son 90 gün</option></select>
+        </div>
+        <p class="muted grow">Yalnızca bulut kaydı açık oyuncuların anonim verileri. Seviye tamamlama oranı düşükse veya bir soruda çok takılınıyorsa o soruyu kolaylaştırmayı düşünebilirsin.</p>
+      </div>
+      <div class="kpis" id="kpis"></div>
+      <div class="cols">
+        <div class="card">
+          <h3>En çok takılınan sorular</h3>
+          <p class="muted">Kaybedilen ya da yarıda bırakılan seviyede ekrandaki soru, kullanılan joker ve bildirim sayısı. Satıra tıklayınca soru açılır.</p>
+          <div class="tablewrap"><table><thead><tr><th>Cevap</th><th class="num">Takılma</th><th class="num">Joker</th><th class="num">Bildirim</th></tr></thead><tbody id="hardRows"></tbody></table></div>
+        </div>
+        <div class="card">
+          <h3>Seviyeler</h3>
+          <p class="muted">Başlama, bitirme oranı, ortalama süre ve yıldız.</p>
+          <div class="tablewrap"><table><thead><tr><th>Seviye</th><th class="num">Başlama</th><th>Bitirme</th><th class="num">Süre</th><th class="num">Yıldız</th></tr></thead><tbody id="lvlRows"></tbody></table></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Oyun ayarları -->
+    <div id="tabSettings" class="hidden">
+      <div class="stack">
+        <form class="card" id="annForm">
+          <h3>Duyuru</h3>
+          <p class="muted">Oyuncular ana menüyü açınca bir kez görür. Kaydettiğin her yeni duyuru yeniden gösterilir. Boş başlık = duyuru yok.</p>
+          <label for="annTitle">Başlık</label><input id="annTitle" maxlength="60" placeholder="ör. 50 yeni soru eklendi!">
+          <label for="annBody">Metin</label><textarea id="annBody" maxlength="300"></textarea>
+          <label for="annUntil">Bitiş (isteğe bağlı)</label><input id="annUntil" type="datetime-local">
+          <p class="err" id="annErr"></p>
+          <div class="row"><button type="submit">Kaydet</button><button type="button" class="ghost" id="annClear">Duyuruyu kaldır</button></div>
+        </form>
+        <form class="card" id="boostForm">
+          <h3>Jeton etkinliği</h3>
+          <p class="muted">Seviye ve günlük bulmaca jeton ödülleri bu çarpanla çarpılır (en çok 3×). 1 = etkinlik yok.</p>
+          <div class="grid2">
+            <div><label for="boostMul">Çarpan</label><select id="boostMul"><option value="1">1× (kapalı)</option><option value="1.5">1,5×</option><option value="2">2×</option><option value="3">3×</option></select></div>
+            <div><label for="boostUntil">Bitiş</label><input id="boostUntil" type="datetime-local"></div>
+          </div>
+          <label for="boostLabel">Etiket (isteğe bağlı)</label><input id="boostLabel" maxlength="40" placeholder="ör. Hafta sonu etkinliği">
+          <p class="err" id="boostErr"></p>
+          <button type="submit">Kaydet</button>
+        </form>
+        <form class="card" id="rewardForm">
+          <h3>Ödüller</h3>
+          <div class="grid2">
+            <div><label>Günlük bulmaca (0 / 1 / 2 / 3 yıldız)</label><div class="row" id="dailyCoins"></div></div>
+            <div><label>Haftalık lig (1. / 2. / 3.)</label><div class="row" id="leagueRewards"></div></div>
+          </div>
+          <p class="err" id="rewardErr"></p>
+          <button type="submit">Kaydet</button>
+        </form>
+        <div class="card">
+          <h3>Günlük bulmaca (elle seçim)</h3>
+          <p class="muted">Boş bırakırsan bulmaca her gün yedek havuzdan otomatik seçilir. Belirli bir gün için kendi 3 sorunu yazabilirsin (cevap 4–8 harf, farklı olmalı).</p>
+          <div class="grid2">
+            <div><label for="dpDay">Gün</label><input id="dpDay" type="date"></div>
+            <div></div>
+          </div>
+          <div id="dpQs"></div>
+          <p class="err" id="dpErr"></p>
+          <div class="row"><button type="button" id="dpSave">Kaydet</button><button type="button" class="ghost" id="dpDel">Bu günü otomatiğe döndür</button></div>
+          <p class="muted" id="dpList"></p>
+        </div>
+      </div>
     </div>
   </section>
 </main>
@@ -292,6 +399,7 @@ async function enter() {
   }
   show('appView');
   await loadAll();
+  refreshReportBadge();
 }
 
 // ——— Veri ———
@@ -516,6 +624,210 @@ $('pubGo').onclick = async () => {
 const { data: { session } } = await sb.auth.getSession();
 if (session) await enter();
 else show('authView');
+// ——— Sekmeler ———
+const loaders = { tabReports: () => loadReports(), tabStats: () => loadStats(), tabSettings: () => loadSettings() };
+document.querySelectorAll('.tabs button').forEach((b) => {
+  b.onclick = () => {
+    document.querySelectorAll('.tabs button').forEach((x) => x.classList.toggle('on', x === b));
+    for (const id of ['tabQuestions', 'tabReports', 'tabStats', 'tabSettings']) $(id).classList.toggle('hidden', id !== b.dataset.tab);
+    loaders[b.dataset.tab]?.();
+  };
+});
+function goToQuestion(answer) {
+  document.querySelector('[data-tab="tabQuestions"]').click();
+  $('q').value = answer;
+  $('where').value = 'all';
+  render();
+  const x = questions.find((y) => y.a === answer && y.active) || questions.find((y) => y.a === answer);
+  if (x) openEdit(x);
+}
+
+// ——— Bildirimler ———
+const REASONS = { wrong_answer: 'Cevap yanlış', typo: 'Yazım hatası', unclear: 'Soru anlaşılmıyor', outdated: 'Bilgi güncel değil', other: 'Diğer' };
+async function refreshReportBadge() {
+  const { count } = await sb.from('question_reports').select('id', { count: 'exact', head: true }).eq('status', 'open');
+  $('repBadge').textContent = count || '';
+  $('repBadge').classList.toggle('hidden', !count);
+}
+async function loadReports() {
+  $('repRows').innerHTML = '<tr><td colspan="7" class="muted">Yükleniyor…</td></tr>';
+  const { data, error } = await sb.from('question_reports').select('*').eq('status', $('repStatus').value).order('created_at', { ascending: false }).limit(300);
+  if (error) return toast(friendly(error));
+  $('repRows').innerHTML = data.length ? data.map((r) => `
+    <tr data-a="${esc(r.answer)}">
+      <td class="muted">${fmtDate(r.created_at)}</td>
+      <td class="ans">${esc(r.answer)}</td>
+      <td>${esc(r.question)}</td>
+      <td><span class="pill off">${REASONS[r.reason] || r.reason}</span></td>
+      <td>${esc(r.note || '')}</td>
+      <td>${r.level_id ?? '<span class="muted">günlük</span>'}</td>
+      <td class="row">${r.status === 'open'
+        ? `<button class="green" data-act="resolved" data-id="${r.id}">Düzeltildi</button><button class="ghost" data-act="rejected" data-id="${r.id}">Reddet</button>`
+        : `<button class="ghost" data-act="open" data-id="${r.id}">Yeniden aç</button>`}</td>
+    </tr>`).join('') : '<tr><td colspan="7" class="muted">Bildirim yok.</td></tr>';
+  refreshReportBadge();
+}
+$('repStatus').onchange = loadReports;
+$('repRows').onclick = async (e) => {
+  const btn = e.target.closest('button');
+  if (btn) {
+    e.stopPropagation();
+    btn.disabled = true;
+    const { error } = await sb.from('question_reports').update({ status: btn.dataset.act }).eq('id', Number(btn.dataset.id));
+    if (error) toast(friendly(error));
+    return loadReports();
+  }
+  const tr = e.target.closest('tr[data-a]');
+  if (tr) goToQuestion(tr.dataset.a);
+};
+
+// ——— İstatistik ———
+async function loadStats() {
+  const days = Number($('statDays').value);
+  $('kpis').innerHTML = '<div class="muted">Yükleniyor…</div>';
+  const [ov, lv, hq] = await Promise.all([
+    sb.rpc('admin_overview'),
+    sb.rpc('admin_level_stats', { p_days: days }),
+    sb.rpc('admin_hard_questions', { p_days: days }),
+  ]);
+  const err = ov.error || lv.error || hq.error;
+  if (err) return toast(friendly(err));
+  const o = ov.data;
+  const kpi = (v, l) => `<div class="card kpi"><b>${Number(v).toLocaleString('tr-TR')}</b><span class="muted">${l}</span></div>`;
+  $('kpis').innerHTML = [
+    kpi(o.players, 'Bulut oyuncusu'), kpi(o.new7, 'Yeni (7 gün)'), kpi(o.active1, 'Aktif (24 saat)'), kpi(o.active7, 'Aktif (7 gün)'),
+    kpi(o.dailyToday, 'Bugün günlük bulmaca'), kpi(o.leagueWeek, 'Bu hafta ligde'), kpi(o.openReports, 'Açık bildirim'),
+  ].join('');
+  $('hardRows').innerHTML = hq.data.length ? hq.data.map((h) => `
+    <tr data-a="${esc(h.answer)}"><td class="ans">${esc(h.answer)}</td><td class="num">${h.fails}</td><td class="num">${h.jokers}</td><td class="num">${h.reports}</td></tr>`).join('')
+    : '<tr><td colspan="4" class="muted">Henüz veri yok.</td></tr>';
+  $('lvlRows').innerHTML = lv.data.length ? lv.data.map((l) => {
+    const pct = l.starts ? Math.min(100, Math.round((l.wins / l.starts) * 100)) : 0;
+    return `<tr data-l="${l.level_id}"><td>${l.level_id}</td><td class="num">${l.starts}</td>
+      <td><div class="row"><div class="bar"><i style="width:${pct}%"></i></div><span class="muted">%${pct}</span></div></td>
+      <td class="num">${l.avg_time ?? '—'} sn</td><td class="num">${l.avg_stars ?? '—'}</td></tr>`;
+  }).join('') : '<tr><td colspan="5" class="muted">Henüz veri yok.</td></tr>';
+}
+$('statDays').onchange = loadStats;
+$('hardRows').onclick = (e) => { const tr = e.target.closest('tr[data-a]'); if (tr) goToQuestion(tr.dataset.a); };
+$('lvlRows').onclick = (e) => {
+  const tr = e.target.closest('tr[data-l]');
+  if (!tr) return;
+  document.querySelector('[data-tab="tabQuestions"]').click();
+  $('where').value = 'level';
+  $('lvl').value = tr.dataset.l;
+  $('q').value = '';
+  render();
+};
+
+// ——— Oyun ayarları ———
+let cfg = {};
+const toLocalInput = (iso) => { if (!iso) return ''; const d = new Date(iso); return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16); };
+const fromLocalInput = (v) => (v ? new Date(v).toISOString() : null);
+const numInputs = (box, values, max) => { $(box).innerHTML = values.map((v) => `<input type="number" min="0" max="${max}" step="5" value="${v}" style="width:90px">`).join(''); };
+const readNums = (box) => [...$(box).querySelectorAll('input')].map((i) => Math.round(Number(i.value)));
+
+async function saveConfig(key, value) {
+  const { error } = await sb.from('app_config').upsert({ key, value });
+  if (error) throw error;
+  cfg[key] = value;
+}
+async function loadSettings() {
+  const { data, error } = await sb.from('app_config').select('key, value');
+  if (error) return toast(friendly(error));
+  cfg = Object.fromEntries(data.map((r) => [r.key, r.value]));
+  const a = cfg.announcement || {};
+  $('annTitle').value = a.title || '';
+  $('annBody').value = a.body || '';
+  $('annUntil').value = toLocalInput(a.until);
+  const b = cfg.coin_boost || {};
+  $('boostMul').value = String(b.multiplier || 1);
+  $('boostUntil').value = toLocalInput(b.until);
+  $('boostLabel').value = b.label || '';
+  numInputs('dailyCoins', cfg.daily_coins || [20, 30, 40, 60], 500);
+  numInputs('leagueRewards', cfg.league_rewards || [300, 200, 100], 5000);
+  if (!$('dpDay').value) $('dpDay').value = new Date(Date.now() + 86400000).toLocaleDateString('sv-SE', { timeZone: 'Europe/Istanbul' });
+  loadDaily();
+}
+$('annForm').onsubmit = async (e) => {
+  e.preventDefault();
+  $('annErr').textContent = '';
+  const title = $('annTitle').value.trim();
+  const body = $('annBody').value.trim();
+  if (!title && body) return ($('annErr').textContent = 'Başlık yaz (ya da duyuruyu kaldır).');
+  try {
+    await saveConfig('announcement', { id: title ? String(Date.now()) : '', title, body, until: fromLocalInput($('annUntil').value) });
+    toast(title ? 'Duyuru kaydedildi. Oyuncular uygulamayı açınca görecek.' : 'Duyuru kaldırıldı.');
+  } catch (err) { $('annErr').textContent = friendly(err); }
+};
+$('annClear').onclick = async () => {
+  $('annTitle').value = ''; $('annBody').value = ''; $('annUntil').value = '';
+  try { await saveConfig('announcement', { id: '', title: '', body: '', until: null }); toast('Duyuru kaldırıldı.'); } catch (err) { $('annErr').textContent = friendly(err); }
+};
+$('boostForm').onsubmit = async (e) => {
+  e.preventDefault();
+  $('boostErr').textContent = '';
+  const multiplier = Number($('boostMul').value);
+  const until = fromLocalInput($('boostUntil').value);
+  if (multiplier > 1 && !until) return ($('boostErr').textContent = 'Etkinlik için bir bitiş zamanı seç (unutulursa sonsuza dek sürer).');
+  if (until && Date.parse(until) < Date.now()) return ($('boostErr').textContent = 'Bitiş zamanı geçmişte.');
+  try {
+    await saveConfig('coin_boost', { multiplier, until: multiplier > 1 ? until : null, label: $('boostLabel').value.trim() });
+    toast(multiplier > 1 ? `${multiplier}× jeton etkinliği kaydedildi.` : 'Jeton etkinliği kapatıldı.');
+  } catch (err) { $('boostErr').textContent = friendly(err); }
+};
+$('rewardForm').onsubmit = async (e) => {
+  e.preventDefault();
+  $('rewardErr').textContent = '';
+  const dc = readNums('dailyCoins');
+  const lr = readNums('leagueRewards');
+  if (dc.some((n) => !(n >= 0 && n <= 500))) return ($('rewardErr').textContent = 'Günlük bulmaca ödülleri 0–500 arası olmalı.');
+  if (lr.some((n) => !(n >= 0 && n <= 5000))) return ($('rewardErr').textContent = 'Lig ödülleri 0–5000 arası olmalı.');
+  try {
+    await saveConfig('daily_coins', dc);
+    await saveConfig('league_rewards', lr);
+    toast('Ödüller kaydedildi.');
+  } catch (err) { $('rewardErr').textContent = friendly(err); }
+};
+
+// Günlük bulmaca elle seçim
+const dpRow = (i, q = {}) => `<div class="grid2" style="grid-template-columns:2fr 1fr 1fr">
+  <div><label>${i + 1}. soru</label><input data-k="q" maxlength="120" value="${esc(q.q || '')}"></div>
+  <div><label>Cevap</label><input data-k="a" maxlength="8" value="${esc(q.a || '')}" spellcheck="false"></div>
+  <div><label>Kategori</label><input data-k="category" maxlength="30" value="${esc(q.category || '')}" list="cats"></div>
+</div>`;
+async function loadDaily() {
+  $('dpErr').textContent = '';
+  const day = $('dpDay').value;
+  const { data } = await sb.from('daily_puzzles').select('questions').eq('day', day).maybeSingle();
+  const qs = Array.isArray(data?.questions) ? data.questions : [];
+  $('dpQs').innerHTML = [0, 1, 2].map((i) => dpRow(i, qs[i])).join('');
+  const { data: list } = await sb.from('daily_puzzles').select('day').gte('day', new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Istanbul' })).order('day');
+  $('dpList').textContent = list?.length ? 'Elle seçilmiş günler: ' + list.map((r) => r.day).join(', ') : 'Önümüzdeki günler için elle seçim yok (hepsi otomatik).';
+}
+$('dpDay').onchange = loadDaily;
+$('dpSave').onclick = async () => {
+  $('dpErr').textContent = '';
+  const qs = [...$('dpQs').children].map((row) => {
+    const get = (k) => row.querySelector(`[data-k="${k}"]`).value.trim();
+    return { q: get('q'), a: trUpper(get('a')), category: get('category') || 'Genel', difficulty: 3 };
+  });
+  for (const [i, q] of qs.entries()) {
+    if (q.q.length < 8) return ($('dpErr').textContent = `${i + 1}. soru en az 8 karakter olmalı.`);
+    if (!ANSWER_RE.test(q.a) || letterCount(q.a) < 4 || letterCount(q.a) > 8) return ($('dpErr').textContent = `${i + 1}. cevap 4–8 Türkçe harf olmalı.`);
+  }
+  if (new Set(qs.map((q) => q.a)).size !== 3) return ($('dpErr').textContent = 'Üç cevap birbirinden farklı olmalı.');
+  const { error } = await sb.from('daily_puzzles').upsert({ day: $('dpDay').value, questions: qs });
+  if (error) return ($('dpErr').textContent = friendly(error));
+  toast(`${$('dpDay').value} günü kaydedildi.`);
+  loadDaily();
+};
+$('dpDel').onclick = async () => {
+  const { error } = await sb.from('daily_puzzles').delete().eq('day', $('dpDay').value);
+  if (error) return ($('dpErr').textContent = friendly(error));
+  toast('Bu gün otomatik seçime döndü.');
+  loadDaily();
+};
 </script>
 </body>
 </html>
